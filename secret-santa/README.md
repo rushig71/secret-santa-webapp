@@ -114,6 +114,7 @@ All data is stored in `.wrangler/state/` inside the project folder and survives 
 
 The questions live in ONE place: the `QUESTIONS` list near the top of `src/index.js`. The page asks the server for that list, so nothing in `public/index.html` needs to change.
 
+- Each question is `{ text: '...', options: ['A', 'B', ...] }`. With `options` it shows as "choose one" rows plus an automatic "Something else" box; without `options` (just `{ text: '...' }`) it shows as a plain text box.
 - Fixing a typo or rewording a question: edit the text. Existing answers stay and show under the new wording.
 - Adding a question: add it to the END of the list.
 - Removing or re-ordering questions: answers are saved by question number, so old answers would line up with the wrong questions. Clear them first:
