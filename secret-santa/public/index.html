@@ -950,7 +950,7 @@ const wrappedCard = (title, text) => h('div', { class: 'wrapped' },
 );
 
 // One white question card. "q" is one entry of the server's QUESTIONS list: { text, options? }.
-//   * With options: "choose one" rows plus a "Something else" row that reveals a text box.
+//   * With options: "choose one" rows plus a "Tell Santa yourself" row that reveals a text box.
 //   * Without options: a plain text box.
 // Returns { el, get, set }:
 //   el = the card, get() = the current answer as text ('' if none), set(text) = fill in a saved answer.
@@ -974,8 +974,8 @@ const questionCard = (q, i, total) => {
   }
 
   // ----- A choose-one question -----
-  const OTHER = '__other__';            // value of the automatic "Something else" row
-  const rows = [];                      // every row as { input, row }, "Something else" last
+  const OTHER = '__other__';            // value of the automatic "Tell Santa yourself" row
+  const rows = [];                      // every row as { input, row }, "Tell Santa yourself" last
 
   // Makes one tappable row: a radio button (all rows of this question share one group name) plus its label.
   const makeRow = (value, label) => {
@@ -985,16 +985,16 @@ const questionCard = (q, i, total) => {
     return row
   };
   const optionRows = opts.map(o => makeRow(o, o));
-  const otherRow = makeRow(OTHER, 'Something else');
+  const otherRow = makeRow(OTHER, 'Tell Santa yourself');
 
-  // The text box that appears under the rows when "Something else" is chosen.
-  const otherBox = h('input', { maxlength: '500', placeholder: 'Type your answer…', 'aria-label': 'Something else' });
+  // The text box that appears under the rows when "Tell Santa yourself" is chosen.
+  const otherBox = h('input', { maxlength: '500', placeholder: 'Spill here...', 'aria-label': 'Tell Santa yourself' });
   const otherWrap = h('div', { class: 'stack gap-8', style: 'display:none' },
-    h('p', { class: 'q-other-label' }, 'Tell Santa what you have in mind'),
+    h('p', { class: 'q-other-label' }, 'Are you making it to Santa\'s nice list???'),
     field(otherBox)
   );
 
-  // Highlight the chosen row (green) and show the text box only for "Something else".
+  // Highlight the chosen row (green) and show the text box only for "Tell Santa yourself".
   const sync = () => {
     rows.forEach(r => r.row.classList.toggle('on', r.input.checked));
     otherWrap.style.display = rows[rows.length - 1].input.checked ? 'flex' : 'none'
@@ -1009,13 +1009,13 @@ const questionCard = (q, i, total) => {
 
   return {
     el,
-    // The answer: the chosen choice's text, or what was typed for "Something else".
+    // The answer: the chosen choice's text, or what was typed for "Tell Santa yourself".
     get: () => {
       const chosen = rows.find(r => r.input.checked);
       return !chosen ? '' : chosen.input.value === OTHER ? otherBox.value : chosen.input.value
     },
     // Fill in a saved answer: if it equals one of the choices, tick that one;
-    // otherwise it must have been typed under "Something else".
+    // otherwise it must have been typed under "Tell Santa yourself".
     set: v => {
       const match = rows.find(r => r.input.value === v);
       const target = match || (v ? rows[rows.length - 1] : null);
