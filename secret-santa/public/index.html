@@ -276,8 +276,17 @@ h2 {
   justify-content: center;
   gap: 8px;
   min-width: 86px;
+  max-width: 45%;
   padding: 22px 12px 12px;
   background: rgba(255,255,255,.67);
+}
+/* Free-form date text (e.g. "Tentatively 19th"): centred, wraps onto several lines, long words break */
+.date-badge .date-text {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .date-badge p {
   margin: 0;
@@ -833,14 +842,22 @@ const btn = (label, onclick, x = '') => {
 // Wraps an input or dropdown in the rounded "field" box.
 const field = el => h('label', { class: 'field' }, el);
 
-// Turns the date text typed by the organiser (e.g. "25 December 2026") into
-// { month: 'Dec', day: '25th' } for the date badge. Handles several formats,
-// and falls back to something sensible when it can't understand the text.
+// Turns the date text typed by the organiser into what the date badge shows.
+//   * A plain date such as "25 December 2026" or "Dec 25" -> { month: 'Dec', day: '25th' }.
+//   * Anything else (e.g. "Tentatively 19th", "1/1", "Sometime in the evening") -> { text: <everything typed> },
+//     which the badge shows in full, wrapped over several lines.
 function formatDate(raw) {
   const fallback = { month: 'Dec', day: '25th' };
 
   // Empty text: use the fallback.
   if (!String(raw || '').trim()) return fallback;
+
+  // Only treat the text as a date when it contains NOTHING but a date. Remove the month names,
+  // numbers (with st/nd/rd/th) and separators; if any other words are left (like "Tentatively"),
+  // show the whole text as typed instead of squeezing it into a month and a day.
+  const MONTH_WORDS = /january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec/gi;
+  const leftover = String(raw).replace(MONTH_WORDS, '').replace(/\d+(st|nd|rd|th)?|[\s,./\-]/gi, '');
+  if (leftover) return { text: String(raw).trim() };
 
   // Try the browser's own date parsing first...
   const parsed = new Date(raw), date = Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -859,11 +876,11 @@ function formatDate(raw) {
     const ms = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
     monthIndex = ms.indexOf((match[2] || match[3] || '').slice(0, 3).toLowerCase());
     dayNum = Number(match[1] || match[4]);
-    // Unknown month word: just show the first 3 letters of what was typed.
-    if (monthIndex < 0) return { month: raw.trim().slice(0, 3), day: '' }
+    // No month found (e.g. just "19th"): show the text exactly as typed.
+    if (monthIndex < 0) return { text: raw.trim() }
   }
-  // Nothing recognisable: show the first 8 characters as the "month".
-  else return { month: raw.trim().slice(0, 8), day: '' };
+  // Nothing recognisable (e.g. "1/1"): show the text exactly as typed.
+  else return { text: raw.trim() };
 
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -883,7 +900,12 @@ const priceText = b => /^[\d,.\s]+$/.test(b) ? '₹' + Number(b.replace(/[^\d.]/
 // The date badge: month on top, day number below, with string lights.
 const dateBadge = raw => {
   const d = formatDate(raw);
-  return h('div', { class: 'date-badge' }, lights('badge'), h('p', { class: 'month' }, d.month), h('p', { class: 'day' }, d.day))
+  return h('div', { class: 'date-badge' }, lights('badge'),
+    // A plain date: small month above a big day. Any other text: shown in full and wrapped.
+    d.text
+      ? h('p', { class: 'date-text' }, d.text)
+      : [h('p', { class: 'month' }, d.month), h('p', { class: 'day' }, d.day)]
+  )
 };
 
 // The price-cap banner shown on participant pages.
@@ -1286,7 +1308,7 @@ async function admin() {
 
   // Inputs for the event details (pre-filled with the saved values).
   const sn = h('input', { value: d.settings.name, 'aria-label': 'Group name' }),
-        sd = h('input', { value: d.settings.date, placeholder: 'Date, e.g. 25 Dec 2026', 'aria-label': 'Date' }),
+        sd = h('input', { value: d.settings.date, maxlength: '100', placeholder: 'Date, e.g. 25 Dec 2026 (or any text)', 'aria-label': 'Date' }),
         sb = h('input', { value: d.settings.budget, placeholder: 'Budget, e.g. ₹1,000', 'aria-label': 'Budget' });
 
   // Input for adding a participant.

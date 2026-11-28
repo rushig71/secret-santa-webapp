@@ -358,7 +358,7 @@ export default {
         if (sub === 'settings' && m === 'POST') {
           await db.batch([
             setSetting(db, 'name', String(body.name || 'Secret Santa').slice(0, 100)),
-            setSetting(db, 'date', String(body.date || '').slice(0, 50)),
+            setSetting(db, 'date', String(body.date || '').slice(0, 100)),
             setSetting(db, 'budget', String(body.budget || '').slice(0, 50))
           ]);
           return J({ ok: true });
