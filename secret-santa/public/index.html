@@ -222,7 +222,7 @@ h2 {
   background: #7a0600;
 }
 
-/* Outlined glowing "Save my answers" button */
+/* Outlined glowing button (used for "Change PIN") */
 .add {
   width: 100%;
   border: 2px solid #ed372c;
@@ -276,8 +276,17 @@ h2 {
   justify-content: center;
   gap: 8px;
   min-width: 86px;
+  max-width: 45%;
   padding: 22px 12px 12px;
   background: rgba(255,255,255,.67);
+}
+/* Free-form date text (e.g. "Tentatively 19th"): centred, wraps onto several lines, long words break */
+.date-badge .date-text {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 .date-badge p {
   margin: 0;
@@ -596,6 +605,72 @@ h2 {
   color: #000;
 }
 
+/* "My answers": the title sits on the grey page, with a separate white card per question */
+.block.plain > h2 {
+  font-size: 32px;
+  line-height: 1.3;
+  min-height: 64px;
+  font-variation-settings: "SOFT" 0, "WONK" 1, "opsz" 32;
+}
+.block.plain .deco.corner {
+  right: 0;
+  top: -8px;
+}
+.q-kicker {
+  margin: 0;
+  font-size: 13px;
+  color: var(--green);
+}
+.q-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.q-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.q-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  background: #f6f6f6;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.q-opt.on {
+  background: #e5f2e8;
+  border-color: var(--green);
+}
+.q-opt:focus-within {
+  outline: 2px solid #111;
+  outline-offset: 2px;
+}
+.q-opt input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid #b5b5b5;
+  border-radius: 50%;
+  background: #fff;
+}
+.q-opt input:checked {
+  border-color: var(--green);
+  background: radial-gradient(circle, var(--green) 0 4px, #fff 4.5px);
+}
+.q-other-label {
+  margin: 0;
+  font-size: 13px;
+  color: #666;
+}
+
 /* Questionnaire: the question above each text box, and the question + answer rows */
 .qa-label {
   margin: 0;
@@ -767,14 +842,22 @@ const btn = (label, onclick, x = '') => {
 // Wraps an input or dropdown in the rounded "field" box.
 const field = el => h('label', { class: 'field' }, el);
 
-// Turns the date text typed by the organiser (e.g. "25 December 2026") into
-// { month: 'Dec', day: '25th' } for the date badge. Handles several formats,
-// and falls back to something sensible when it can't understand the text.
+// Turns the date text typed by the organiser into what the date badge shows.
+//   * A plain date such as "25 December 2026" or "Dec 25" -> { month: 'Dec', day: '25th' }.
+//   * Anything else (e.g. "Tentatively 19th", "1/1", "Sometime in the evening") -> { text: <everything typed> },
+//     which the badge shows in full, wrapped over several lines.
 function formatDate(raw) {
   const fallback = { month: 'Dec', day: '25th' };
 
   // Empty text: use the fallback.
   if (!String(raw || '').trim()) return fallback;
+
+  // Only treat the text as a date when it contains NOTHING but a date. Remove the month names,
+  // numbers (with st/nd/rd/th) and separators; if any other words are left (like "Tentatively"),
+  // show the whole text as typed instead of squeezing it into a month and a day.
+  const MONTH_WORDS = /january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec/gi;
+  const leftover = String(raw).replace(MONTH_WORDS, '').replace(/\d+(st|nd|rd|th)?|[\s,./\-]/gi, '');
+  if (leftover) return { text: String(raw).trim() };
 
   // Try the browser's own date parsing first...
   const parsed = new Date(raw), date = Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -793,11 +876,11 @@ function formatDate(raw) {
     const ms = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
     monthIndex = ms.indexOf((match[2] || match[3] || '').slice(0, 3).toLowerCase());
     dayNum = Number(match[1] || match[4]);
-    // Unknown month word: just show the first 3 letters of what was typed.
-    if (monthIndex < 0) return { month: raw.trim().slice(0, 3), day: '' }
+    // No month found (e.g. just "19th"): show the text exactly as typed.
+    if (monthIndex < 0) return { text: raw.trim() }
   }
-  // Nothing recognisable: show the first 8 characters as the "month".
-  else return { month: raw.trim().slice(0, 8), day: '' };
+  // Nothing recognisable (e.g. "1/1"): show the text exactly as typed.
+  else return { text: raw.trim() };
 
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -817,7 +900,12 @@ const priceText = b => /^[\d,.\s]+$/.test(b) ? '₹' + Number(b.replace(/[^\d.]/
 // The date badge: month on top, day number below, with string lights.
 const dateBadge = raw => {
   const d = formatDate(raw);
-  return h('div', { class: 'date-badge' }, lights('badge'), h('p', { class: 'month' }, d.month), h('p', { class: 'day' }, d.day))
+  return h('div', { class: 'date-badge' }, lights('badge'),
+    // A plain date: small month above a big day. Any other text: shown in full and wrapped.
+    d.text
+      ? h('p', { class: 'date-text' }, d.text)
+      : [h('p', { class: 'month' }, d.month), h('p', { class: 'day' }, d.day)]
+  )
 };
 
 // The price-cap banner shown on participant pages.
@@ -860,6 +948,83 @@ const wrappedCard = (title, text) => h('div', { class: 'wrapped' },
     h('p', { class: 'wrap-sub' }, text)
   )
 );
+
+// One white question card. "q" is one entry of the server's QUESTIONS list: { text, options? }.
+//   * With options: "choose one" rows plus a "Tell Santa yourself" row that reveals a text box.
+//   * Without options: a plain text box.
+// Returns { el, get, set }:
+//   el = the card, get() = the current answer as text ('' if none), set(text) = fill in a saved answer.
+const questionCard = (q, i, total) => {
+  const opts = q.options || [];
+
+  // Small green line ("Question 1 of 5 · Choose one") and the question itself.
+  const head = [
+    h('p', { class: 'q-kicker' }, 'Question ' + (i + 1) + ' of ' + total + ' · ' + (opts.length ? 'Choose one' : 'Write your answer')),
+    h('p', { class: 'q-text' }, q.text)
+  ];
+
+  // ----- A plain text question -----
+  if (!opts.length) {
+    const box = h('textarea', { rows: '3', maxlength: '500', placeholder: 'Type your answer…', 'aria-label': q.text });
+    return {
+      el: h('div', { class: 'card card-pad stack gap-8' }, ...head, field(box)),
+      get: () => box.value,
+      set: v => { box.value = v }
+    }
+  }
+
+  // ----- A choose-one question -----
+  const OTHER = '__other__';            // value of the automatic "Tell Santa yourself" row
+  const rows = [];                      // every row as { input, row }, "Tell Santa yourself" last
+
+  // Makes one tappable row: a radio button (all rows of this question share one group name) plus its label.
+  const makeRow = (value, label) => {
+    const input = h('input', { type: 'radio', name: 'q' + i, value });
+    const row = h('label', { class: 'q-opt' }, input, h('span', {}, label));
+    rows.push({ input, row });
+    return row
+  };
+  const optionRows = opts.map(o => makeRow(o, o));
+  const otherRow = makeRow(OTHER, 'Tell Santa yourself');
+
+  // The text box that appears under the rows when "Tell Santa yourself" is chosen.
+  const otherBox = h('input', { maxlength: '500', placeholder: 'Spill here...', 'aria-label': 'Tell Santa yourself' });
+  const otherWrap = h('div', { class: 'stack gap-8', style: 'display:none' },
+    h('p', { class: 'q-other-label' }, 'Are you making it to Santa\'s nice list???'),
+    field(otherBox)
+  );
+
+  // Highlight the chosen row (green) and show the text box only for "Tell Santa yourself".
+  const sync = () => {
+    rows.forEach(r => r.row.classList.toggle('on', r.input.checked));
+    otherWrap.style.display = rows[rows.length - 1].input.checked ? 'flex' : 'none'
+  };
+
+  const el = h('div', { class: 'card card-pad stack gap-8' },
+    ...head,
+    h('div', { class: 'q-opts' }, ...optionRows, otherRow),
+    otherWrap
+  );
+  el.addEventListener('change', sync);
+
+  return {
+    el,
+    // The answer: the chosen choice's text, or what was typed for "Tell Santa yourself".
+    get: () => {
+      const chosen = rows.find(r => r.input.checked);
+      return !chosen ? '' : chosen.input.value === OTHER ? otherBox.value : chosen.input.value
+    },
+    // Fill in a saved answer: if it equals one of the choices, tick that one;
+    // otherwise it must have been typed under "Tell Santa yourself".
+    set: v => {
+      const match = rows.find(r => r.input.value === v);
+      const target = match || (v ? rows[rows.length - 1] : null);
+      rows.forEach(r => { r.input.checked = r === target });
+      otherBox.value = (!match && v) ? v : '';
+      sync()
+    }
+  }
+};
 
 // One question + answer row, for the person you drew (same grey list-row style as before).
 // The CSS keeps any line breaks the person typed in their answer.
@@ -964,22 +1129,23 @@ async function participant() {
   // so to change a question you only edit it there.
   const questions = pub.questions;
 
-  // One text box per question, in the same order as the questions.
-  const boxes = questions.map(q => h('textarea', { rows: '2', maxlength: '500', 'aria-label': q }));
+  // One question card per question, in the same order (see questionCard above).
+  const cards = questions.map((q, i) => questionCard(q, i, questions.length));
 
-  // A line that says "Saved!" after saving (cleared again as soon as you type something).
+  // A line that says "Saved!" after saving (cleared again as soon as you change an answer).
   const saved = h('p', { class: 'waiting-copy', role: 'status' });
-  boxes.forEach(b => b.addEventListener('input', () => { saved.textContent = '' }));
+  const clearSaved = () => { saved.textContent = '' };
+  cards.forEach(c => { c.el.addEventListener('input', clearSaved); c.el.addEventListener('change', clearSaved) });
 
-  // Fetch your saved answers and fill them into the boxes.
+  // Fetch your saved answers and fill them into the cards.
   const loadAnswers = async () => {
     const a = await api('answers/' + me);
-    a.forEach(x => { if (boxes[x.q]) boxes[x.q].value = x.answer })
+    a.forEach(x => { if (cards[x.q]) cards[x.q].set(x.answer) })
   };
 
   // Save all the answers in one go.
   const save = guard(async () => {
-    await api('answers', { body: { memberId: me, answers: boxes.map(b => b.value) } });
+    await api('answers', { body: { memberId: me, answers: cards.map(c => c.get()) } });
     saved.textContent = 'Saved!'
   });
 
@@ -1072,21 +1238,14 @@ async function participant() {
         err,      // error messages appear here
         match,    // waiting message / reveal button / revealed person
 
-        // Your own answers: a labelled box for each question, and a Save button.
-        h('section', { class: 'card card-pad block stack gap-16' },
+        // Your own answers: the title on the grey page, then one white card per question, then the Submit button.
+        h('section', { class: 'block plain stack gap-16' },
           art('deco mistletoe corner', 'mistletoe.webp'),
           h('h2', {}, 'My answers'),
-          h('div', { class: 'stack gap-16' },
-            questions.map((q, i) =>
-              h('div', { class: 'stack gap-8' },
-                h('p', { class: 'qa-label' }, (i + 1) + '. ' + q),
-                field(boxes[i])
-              )
-            ),
-            h('div', { class: 'stack gap-8' },
-              h('button', { class: 'add', type: 'button', onclick: save }, 'Save my answers'),
-              saved
-            )
+          ...cards.map(c => c.el),
+          h('div', { class: 'stack gap-8' },
+            btn('Submit', save),
+            saved
           )
         ),
 
@@ -1149,7 +1308,7 @@ async function admin() {
 
   // Inputs for the event details (pre-filled with the saved values).
   const sn = h('input', { value: d.settings.name, 'aria-label': 'Group name' }),
-        sd = h('input', { value: d.settings.date, placeholder: 'Date, e.g. 25 Dec 2026', 'aria-label': 'Date' }),
+        sd = h('input', { value: d.settings.date, maxlength: '100', placeholder: 'Date, e.g. 25 Dec 2026 (or any text)', 'aria-label': 'Date' }),
         sb = h('input', { value: d.settings.budget, placeholder: 'Budget, e.g. ₹1,000', 'aria-label': 'Budget' });
 
   // Input for adding a participant.

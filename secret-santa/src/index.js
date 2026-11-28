@@ -46,7 +46,16 @@ const shuffle = a => {
 //
 // This is the ONE place where the questions live. The web page asks the
 // server for this list, so changing a question here and redeploying is all
-// you need to do. Rules of thumb:
+// you need to do.
+//
+// Each question is an object:
+//     { text: 'The question', options: ['Choice 1', 'Choice 2', ...] }
+//   * WITH "options": shown as tappable "choose one" rows, plus an automatic
+//     "Something else" row that reveals a text box. The saved answer is the text of
+//     the chosen choice, or whatever was typed for "Something else".
+//   * WITHOUT "options" (just { text: '...' }): shown as a normal text box.
+//
+// Rules of thumb:
 //   * Fixing a typo or rewording a question: just edit the text. Existing
 //     answers are kept and shown under the new wording.
 //   * Adding a question: add it to the END of the list. Existing answers keep working.
@@ -55,11 +64,17 @@ const shuffle = a => {
 //     wrong questions. Clear the answers first (see README) if you do that.
 // ---------------------------------------------------------------------
 const QUESTIONS = [
-  'What is closest to your ideal saturday afternoon: curled up somewhere cosy / out exploring / making or creating something / out with people / treating yourself somewhere fancy',
-  'You’ve got an unexpected free hour and a small budget in a market. Where do you drift to first? bookstalls and stationery / food and snack stalls / plants and home décor / quirky gadgets and gizmos / handmade crafts and trinkets',
-  'What’s a small, unnecessary purchase that you can never really resist?',
-  'What’s something you’ve fallen down a rabbit hole with lately? (a hobby, show, food, game, anything)',
-  'If your personality had a little theme, would it be cosy, artsy, adventurous, bougie or chaotic?'
+  {
+    text: 'What is closest to your ideal saturday afternoon?',
+    options: ['Curled up somewhere cosy', 'Out exploring', 'Making or creating something', 'Out with people', 'Treating yourself somewhere fancy']
+  },
+  {
+    text: 'You’ve got an unexpected free hour and a small budget in a market. Where do you drift to first?',
+    options: ['Bookstalls and stationery', 'Food and snack stalls', 'Plants and home décor', 'Quirky gadgets and gizmos', 'Handmade crafts and trinkets']
+  },
+  { text: 'What’s a small, unnecessary purchase that you can never really resist?' },
+  { text: 'What’s something you’ve fallen down a rabbit hole with lately? (a hobby, show, food, game, anything)' },
+  { text: 'If your personality had a little theme, would it be cosy, artsy, adventurous, bougie or chaotic?' }
 ];
 
 
@@ -270,7 +285,7 @@ export default {
         // no longer exists in QUESTIONS (e.g. if the list was shortened later) are skipped.
         return J({
           name: t.name,
-          answers: results.filter(r => QUESTIONS[r.q]).map(r => ({ question: QUESTIONS[r.q], answer: r.answer }))
+          answers: results.filter(r => QUESTIONS[r.q]).map(r => ({ question: QUESTIONS[r.q].text, answer: r.answer }))
         });
       }
 
@@ -343,7 +358,7 @@ export default {
         if (sub === 'settings' && m === 'POST') {
           await db.batch([
             setSetting(db, 'name', String(body.name || 'Secret Santa').slice(0, 100)),
-            setSetting(db, 'date', String(body.date || '').slice(0, 50)),
+            setSetting(db, 'date', String(body.date || '').slice(0, 100)),
             setSetting(db, 'budget', String(body.budget || '').slice(0, 50))
           ]);
           return J({ ok: true });
